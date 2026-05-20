@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Филворд — Нохчийн мотт</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --text: #243447;
+      --muted: #526579;
+      --card: rgba(255, 255, 255, 0.80);
+      --card-strong: rgba(255, 255, 255, 0.92);
+      --glass-border: rgba(255, 255, 255, 0.55);
+      --shadow: 0 24px 70px rgba(18, 38, 63, 0.24);
+      --cell-size: 32px;
+      --accent: #2ba8ff;
+      --accent-2: #65d6ad;
+      --grid-line: rgba(73, 84, 98, 0.34);
+      --select-glow: rgba(16, 185, 255, 0.34);
+      --select-border: rgba(0, 156, 255, 0.84);
+      --found-outline: rgba(44, 62, 80, 0.28);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { min-height: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Noto Sans', Arial, sans-serif;
+      color: var(--text);
+      overflow-x: hidden;
+      background: var(--page-bg);
+      transition: background 600ms ease;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -2;
+      transition: opacity 500ms ease;
+    }
+
+    body::after {
+      z-index: -1;
+      opacity: 0.78;
+      background: var(--decor-bg);
+      background-size: cover;
+    }
+
+    body[data-theme="sky"] {
+      --page-bg: linear-gradient(135deg, #53c7ff 0%, #b8ecff 42%, #fff1ba 100%);
+      --decor-bg:
+        radial-gradient(circle at 16% 20%, rgba(255,255,255,0.75) 0 8%, transparent 9%),
+        radial-gradient(circle at 28% 18%, rgba(255,255,255,0.62) 0 6%, transparent 7%),
+        radial-gradient(circle at 76% 30%, rgba(255,255,255,0.68) 0 9%, transparent 10%),
+        radial-gradient(circle at 88% 27%, rgba(255,255,255,0.52) 0 6%, transparent 7%),
+        linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0));
+      --accent: #1687d9;
+      --accent-2: #5dd4ff;
+      --grid-line: rgba(45, 95, 130, 0.32);
+    }
+
+    body[data-theme="forest"] {
+      --page-bg: linear-gradient(135deg, #114b31 0%, #2f8f55 46%, #a3d977 100%);
+      --decor-bg:
+        radial-gradient(circle at 12% 18%, rgba(194,255,205,0.28) 0 6%, transparent 7%),
+        radial-gradient(circle at 26% 84%, rgba(9,74,45,0.35) 0 12%, transparent 13%),
+        radial-gradient(circle at 83% 18%, rgba(220,255,171,0.30) 0 10%, transparent 11%),
+        repeating-linear-gradient(115deg, rgba(255,255,255,0.07) 0 2px, transparent 2px 18px);
+      --accent: #2f8f55;
+      --accent-2: #bbdf6d;
+      --grid-line: rgba(59, 79, 57, 0.36);
+    }
+
+    body[data-theme="meadow"] {
+      --page-bg: linear-gradient(135deg, #0fa37f 0%, #8bda6e 48%, #ffe88a 100%);
+      --decor-bg:
+        radial-gradient(circle at 82% 12%, rgba(255,255,255,0.72) 0 5%, transparent 9%),
+        radial-gradient(circle at 18% 88%, rgba(255,255,255,0.18) 0 12%, transparent 14%),
+        repeating-linear-gradient(75deg, rgba(255,255,255,0.10) 0 2px, transparent 2px 14px),
+        repeating-linear-gradient(105deg, rgba(0,110,73,0.11) 0 2px, transparent 2px 20px);
+      --accent: #0f9f7a;
+      --accent-2: #ffd95a;
+      --grid-line: rgba(50, 96, 63, 0.34);
+    }
+
+    .status-bar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1180px, calc(100% - 28px));
+      z-index: 20;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 16px;
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.70);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 14px 40px rgba(18, 38, 63, 0.18);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      font-size: clamp(18px, 2vw, 24px);
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 14px;
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 10px 24px rgba(36, 52, 71, 0.24);
+    }
+
+    .level-title {
+      text-align: center;
+      font-weight: 800;
+      font-size: clamp(15px, 2vw, 20px);
+      color: #203040;
+      white-space: nowrap;
+    }
+
+    .progress-wrap {
+      justify-self: end;
+      min-width: 190px;
+      width: min(280px, 100%);
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(36, 52, 71, 0.13);
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 360ms ease;
+    }
+
+    .app {
+      width: min(1180px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 104px 0 34px;
+    }
+
+    .game-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 18px;
+      align-items: stretch;
+      padding: 20px;
+      border: 1px solid var(--glass-border);
+      border-radius: 32px;
+      background: var(--card);
+      backdrop-filter: blur(7px);
+      box-shadow: var(--shadow);
+    }
+
+    .board-zone,
+    .legend-card {
+      border: 1px solid rgba(255, 255, 255, 0.60);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.55);
+    }
+
+    .board-zone {
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+      min-width: 0;
+      padding: 18px;
+    }
+
+    .toolbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .level-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill,
+    .soft-button,
+    .primary-button {
+      appearance: none;
+      border: 0;
+      font-family: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease, background 160ms ease;
+    }
+
+    .pill {
+      padding: 9px 12px;
+      border-radius: 999px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.62);
+    }
+
+    .pill.active {
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 12px 26px rgba(36, 52, 71, 0.20);
+    }
+
+    .pill:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      filter: grayscale(0.45);
+    }
+
+    .soft-button,
+    .primary-button {
+      border-radius: 16px;
+      padding: 10px 14px;
+    }
+
+    .soft-button {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.68);
+      border: 1px solid rgba(255,255,255,0.64);
+    }
+
+    .primary-button {
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 14px 30px rgba(36, 52, 71, 0.24);
+    }
+
+    .pill:not(:disabled):hover,
+    .soft-button:hover,
+    .primary-button:hover { transform: translateY(-1px); }
+
+    .board-scroll {
+      width: 100%;
+      overflow: auto;
+      padding: 8px 4px 12px;
+      display: grid;
+      justify-items: center;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .board {
+      --grid-size: 20;
+      display: grid;
+      grid-template-columns: repeat(var(--grid-size), var(--cell-size));
+      grid-auto-rows: var(--cell-size);
+      width: max-content;
+      border: 2px solid rgba(44, 62, 80, 0.25);
+      border-radius: 20px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.62);
+      box-shadow: 0 18px 45px rgba(18, 38, 63, 0.18);
+      touch-action: none;
+      user-select: none;
+    }
+
+    .cell {
+      display: grid;
+      place-items: center;
+      width: var(--cell-size);
+      height: var(--cell-size);
+      padding: 0;
+      border: 0;
+      border-right: 1px solid var(--grid-line);
+      border-bottom: 1px solid var(--grid-line);
+      color: #2c3e50;
+      font-family: 'Noto Sans', Arial, sans-serif;
+      font-size: clamp(14px, calc(var(--cell-size) * 0.49), 19px);
+      font-weight: 800;
+      line-height: 1;
+      background: rgba(255, 255, 255, 0.52);
+      cursor: pointer;
+      touch-action: none;
+      position: relative;
+      transition: background 160ms ease, transform 120ms ease, box-shadow 160ms ease;
+    }
+
+    .cell:nth-child(var(--grid-size)n) { border-right: 0; }
+
+    .cell.selecting {
+      background: rgba(12, 181, 255, 0.32) !important;
+      box-shadow: inset 0 0 0 2px var(--select-border), 0 0 18px var(--select-glow);
+      transform: scale(0.96);
+      z-index: 2;
+    }
+
+    .cell.found {
+      box-shadow: inset 0 0 0 2px var(--found-outline);
+      text-shadow: 0 1px 0 rgba(255,255,255,0.54);
+    }
+
+    .cell.flash-bad {
+      animation: badPulse 240ms ease;
+    }
+
+    @keyframes badPulse {
+      0%, 100% { background: rgba(255,255,255,0.52); }
+      50% { background: rgba(255, 93, 93, 0.38); }
+    }
+
+    .hint {
+      margin: 0;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .legend-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 18px;
+    }
+
+    .legend-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .legend-header h2 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    .legend-count {
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .found-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      overflow-y: auto;
+      min-height: 280px;
+      max-height: min(64vh, 700px);
+      scrollbar-width: thin;
+    }
+
+    .empty-note {
+      margin: 24px 0 0;
+      padding: 18px;
+      color: var(--muted);
+      border: 1px dashed rgba(44, 62, 80, 0.22);
+      border-radius: 20px;
+      background: rgba(255,255,255,0.38);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .found-item {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 10px;
+      align-items: center;
+      margin: 0 0 9px;
+      padding: 10px 11px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.55);
+      border: 1px solid rgba(255,255,255,0.65);
+      box-shadow: 0 8px 18px rgba(18, 38, 63, 0.08);
+      animation: itemIn 260ms ease both;
+    }
+
+    @keyframes itemIn {
+      from { transform: translateY(8px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.62), 0 3px 10px rgba(36,52,71,0.18);
+    }
+
+    .word-line {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .word-line strong { color: #1f2f3f; }
+    .word-line span { color: var(--muted); font-weight: 700; }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background: rgba(17, 30, 43, 0.42);
+      backdrop-filter: blur(7px);
+    }
+
+    .modal-overlay.open { display: grid; }
+
+    .modal {
+      width: min(520px, 100%);
+      padding: 28px;
+      border-radius: 30px;
+      background: var(--card-strong);
+      border: 1px solid rgba(255,255,255,0.75);
+      box-shadow: 0 28px 80px rgba(18, 38, 63, 0.32);
+      text-align: center;
+      animation: modalIn 260ms ease both;
+    }
+
+    @keyframes modalIn {
+      from { transform: translateY(18px) scale(0.96); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .modal-icon {
+      width: 70px;
+      height: 70px;
+      margin: 0 auto 14px;
+      display: grid;
+      place-items: center;
+      border-radius: 24px;
+      font-size: 34px;
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 16px 35px rgba(36, 52, 71, 0.24);
+    }
+
+    .modal h3 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 34px);
+    }
+
+    .modal p {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    @media (min-width: 1025px) {
+      .board { --cell-size: clamp(30px, calc(720px / var(--grid-size)), 36px); }
+    }
+
+    @media (max-width: 1024px) {
+      .status-bar {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        gap: 8px;
+      }
+      .progress-wrap { justify-self: center; width: min(460px, 100%); }
+      .app { padding-top: 166px; }
+      .game-card { grid-template-columns: 1fr; }
+      .legend-card { min-height: 0; }
+      .found-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+        max-height: 300px;
+        min-height: 120px;
+      }
+      .found-item { margin: 0; }
+      .empty-note { grid-column: 1 / -1; }
+      .board { --cell-size: clamp(28px, calc((100vw - 96px) / var(--grid-size)), 34px); }
+    }
+
+    @media (max-width: 767px) {
+      .status-bar {
+        top: 8px;
+        width: calc(100% - 16px);
+        padding: 10px;
+        border-radius: 20px;
+      }
+      .brand-mark { width: 34px; height: 34px; border-radius: 12px; }
+      .app { width: calc(100% - 14px); padding-top: 158px; padding-bottom: 18px; }
+      .game-card { padding: 10px; border-radius: 24px; }
+      .board-zone, .legend-card { padding: 12px; border-radius: 22px; }
+      .toolbar { justify-content: center; }
+      .level-pills { justify-content: center; }
+      .board-scroll { justify-items: start; }
+      .board { --cell-size: 28px; border-radius: 16px; }
+      .found-list { grid-template-columns: 1fr; max-height: 360px; }
+      .level-title { white-space: normal; }
+      .progress-wrap { min-width: 0; }
+      .modal { padding: 22px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-theme="sky">
+  <header class="status-bar" aria-label="Статус игры">
+    <div class="brand" aria-label="Филворд">
+      <span class="brand-mark">Ф</span>
+      <span>Филворд</span>
+    </div>
+    <div class="level-title" id="levelTitle">Олхазарш — Птицы</div>
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span id="progressText">Найдено: 0/15</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="game-card" aria-label="Игровая область">
+      <div class="board-zone">
+        <div class="toolbar">
+          <div class="level-pills" id="levelPills" aria-label="Уровни"></div>
+          <button class="soft-button" id="rebuildButton" type="button" title="Создать новую раскладку текущего уровня">Пересобрать сетку</button>
+        </div>
+        <div class="board-scroll" aria-label="Прокручиваемая область игрового поля">
+          <div class="board" id="puzzleGrid" aria-label="Сетка филворда"></div>
+        </div>
+        <p class="hint">Зажми первую букву и протяни строго по горизонтали или вертикали до конца слова.</p>
+      </div>
+
+      <aside class="legend-card" aria-label="Найденные слова">
+        <div class="legend-header">
+          <h2>Найденные слова</h2>
+          <span class="legend-count" id="legendCount">0</span>
+        </div>
+        <ul class="found-list" id="foundList"></ul>
+      </aside>
+    </section>
+  </main>
+
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-icon" id="modalIcon">✓</div>
+      <h3 id="modalTitle">Молодец!</h3>
+      <p id="modalText"></p>
+      <button class="primary-button" id="modalButton" type="button">Далее</button>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    const LEVELS = [
+      {
+        id: 'birds',
+        title: 'Олхазарш',
+        subtitle: 'Птицы',
+        theme: 'sky',
+        size: 15,
+        maxSize: 16,
+        words: [
+          ['Лайлат', 'аист'],
+          ['Хьоза', 'воробей'],
+          ['Къиг', 'ворона'],
+          ['Хьаргӏа', 'галка'],
+          ['Човка', 'грач'],
+          ['Кхокха', 'голубь'],
+          ['Гӏаз', 'гусь'],
+          ['Котам', 'курица'],
+          ['Гӏургӏаз', 'лебедь'],
+          ['Аьрзу', 'орёл'],
+          ['Боргӏал', 'петух'],
+          ['Цӏирцӏирхьоза', 'синица'],
+          ['Цӏаьлгӏарз', 'снегирь'],
+          ['Бухӏа', 'сова'],
+          ['Бад', 'утка']
+        ]
+      },
+      {
+        id: 'animals',
+        title: 'Акхарой',
+        subtitle: 'Звери',
+        theme: 'forest',
+        size: 15,
+        maxSize: 16,
+        words: [
+          ['Цициг', 'кот'],
+          ['Жӏаьла', 'собака'],
+          ['Говр', 'лошадь'],
+          ['Газа', 'коза'],
+          ['Уьстагӏ', 'овца'],
+          ['Етт', 'корова'],
+          ['Пхьагал', 'кролик'],
+          ['Лергъяхар', 'заяц'],
+          ['Цхьогал', 'лиса'],
+          ['Борз', 'волк'],
+          ['Ча', 'медведь'],
+          ['Зу', 'ёж'],
+          ['Цӏоькъалом', 'тигр'],
+          ['Лом', 'лев'],
+          ['Цӏокъберг', 'ирбис']
+        ]
+      },
+      {
+        id: 'insects',
+        title: 'Сагалматаш',
+        subtitle: 'Насекомые',
+        theme: 'meadow',
+        size: 15,
+        maxSize: 18,
+        words: [
+          ['Нӏаьна', 'червь'],
+          ['Гезг', 'паук'],
+          ['Дадолаг', 'божья коровка'],
+          ['Чхьаьвриг', 'жук'],
+          ['Полла', 'бабочка'],
+          ['Накхармоза', 'пчела'],
+          ['Зӏуга', 'оса'],
+          ['Бомоза', 'шершень'],
+          ['Бумбари', 'шмель'],
+          ['Моза', 'муха'],
+          ['Чуьрк', 'комар'],
+          ['Неца', 'моль'],
+          ['Зингат', 'муравей'],
+          ['Цаьпцалг', 'кузнечик'],
+          ['Меза', 'вошь']
+        ]
+      }
+    ];
+
+    const PASTEL_COLORS = [
+      '#F8A5C2', '#63C7F2', '#55D6BE', '#FDBA74', '#B39DDB',
+      '#A7D88C', '#EAC86A', '#F7A8A8', '#91D7FF', '#D9897B',
+      '#B7E87D', '#D5B3FF', '#98E6C8', '#FFCF8A', '#A5B4FC',
+      '#F5B7D3', '#8DD7CF', '#F6E58D', '#C3E88D', '#FFAB91',
+      '#B2EBF2', '#E1BEE7', '#C5E1A5', '#FFCCBC', '#AED9E0'
+    ];
+
+    const DIRECTIONS = [
+      { dr: 0, dc: 1 },
+      { dr: 0, dc: -1 },
+      { dr: 1, dc: 0 },
+      { dr: -1, dc: 0 }
+    ];
+
+    const state = {
+      levelIndex: 0,
+      unlockedLevel: 0,
+      grid: [],
+      placements: [],
+      foundWords: new Set(),
+      foundOrder: [],
+      cellColors: new Map(),
+      activePointerId: null,
+      startCell: null,
+      selection: [],
+      selectionEls: [],
+      pendingModalAction: null
+    };
+
+    const elements = {
+      body: document.body,
+      levelTitle: document.getElementById('levelTitle'),
+      progressText: document.getElementById('progressText'),
+      progressPercent: document.getElementById('progressPercent'),
+      progressBar: document.getElementById('progressBar'),
+      puzzleGrid: document.getElementById('puzzleGrid'),
+      foundList: document.getElementById('foundList'),
+      legendCount: document.getElementById('legendCount'),
+      levelPills: document.getElementById('levelPills'),
+      rebuildButton: document.getElementById('rebuildButton'),
+      modalOverlay: document.getElementById('modalOverlay'),
+      modalIcon: document.getElementById('modalIcon'),
+      modalTitle: document.getElementById('modalTitle'),
+      modalText: document.getElementById('modalText'),
+      modalButton: document.getElementById('modalButton')
+    };
+
+    function normalizeEntry([word, translation]) {
+      return {
+        word,
+        translation,
+        chars: Array.from(word)
+      };
+    }
+
+    function createEmptyGrid(size) {
+      return Array.from({ length: size }, () => Array.from({ length: size }, () => null));
+    }
+
+    function shuffle(list) {
+      const arr = list.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function findCandidates(grid, entry) {
+      const size = grid.length;
+      const chars = entry.chars;
+      const len = chars.length;
+      const candidates = [];
+
+      for (const dir of shuffle(DIRECTIONS)) {
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const endR = r + dir.dr * (len - 1);
+            const endC = c + dir.dc * (len - 1);
+            if (endR < 0 || endR >= size || endC < 0 || endC >= size) continue;
+
+            let score = 0;
+            let valid = true;
+            const cells = [];
+
+            for (let i = 0; i < len; i++) {
+              const rr = r + dir.dr * i;
+              const cc = c + dir.dc * i;
+              const existing = grid[rr][cc];
+              if (existing !== null && existing !== chars[i]) {
+                valid = false;
+                break;
+              }
+              if (existing === chars[i]) score++;
+              cells.push({ r: rr, c: cc, ch: chars[i] });
+            }
+
+            if (valid) {
+              candidates.push({ entry, cells, score, random: Math.random() });
+            }
+          }
+        }
+      }
+
+      candidates.sort((a, b) => (b.score - a.score) || (a.random - b.random));
+      return candidates;
+    }
+
+    function applyPlacement(grid, candidate) {
+      const changed = [];
+      for (const cell of candidate.cells) {
+        if (grid[cell.r][cell.c] === null) {
+          grid[cell.r][cell.c] = cell.ch;
+          changed.push(cell);
+        }
+      }
+      return changed;
+    }
+
+    function revertPlacement(grid, changed) {
+      for (const cell of changed) {
+        grid[cell.r][cell.c] = null;
+      }
+    }
+
+    function placeWordsWithBacktracking(size, entries, timeBudgetMs) {
+      const grid = createEmptyGrid(size);
+      const placements = [];
+      const deadline = performance.now() + timeBudgetMs;
+
+      function step(index) {
+        if (performance.now() > deadline) return false;
+        if (index === entries.length) return true;
+
+        const candidates = findCandidates(grid, entries[index]).slice(0, 140);
+        for (const candidate of candidates) {
+          const changed = applyPlacement(grid, candidate);
+          placements.push({
+            word: candidate.entry.word,
+            translation: candidate.entry.translation,
+            chars: candidate.entry.chars,
+            cells: candidate.cells.map(({ r, c }) => ({ r, c })),
+            score: candidate.score
+          });
+
+          if (step(index + 1)) return true;
+
+          placements.pop();
+          revertPlacement(grid, changed);
+        }
+        return false;
+      }
+
+      return step(0) ? { grid, placements } : null;
+    }
+
+    function makeAlphabet(entries) {
+      const chars = new Set();
+      entries.forEach(entry => entry.chars.forEach(ch => chars.add(ch)));
+      return Array.from(chars);
+    }
+
+    function fillEmptyCells(grid, alphabet) {
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid.length; c++) {
+          if (grid[r][c] === null) {
+            grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+          }
+        }
+      }
+    }
+
+    function generatePuzzle(level) {
+      const entries = level.words.map(normalizeEntry).sort((a, b) => b.chars.length - a.chars.length);
+      const alphabet = makeAlphabet(entries);
+
+      for (let size = level.size; size <= level.maxSize; size++) {
+        for (let attempt = 0; attempt < 28; attempt++) {
+          const result = placeWordsWithBacktracking(size, entries, 520);
+          if (result) {
+            fillEmptyCells(result.grid, alphabet);
+            assignPlacementColors(result.placements);
+            return { ...result, size };
+          }
+        }
+      }
+
+      throw new Error('Не удалось собрать сетку. Попробуйте уменьшить список слов или увеличить размер поля.');
+    }
+
+    function pathKey(cells) {
+      return cells.map(cell => `${cell.r}:${cell.c}`).join('|');
+    }
+
+    function reversedPathKey(cells) {
+      return cells.slice().reverse().map(cell => `${cell.r}:${cell.c}`).join('|');
+    }
+
+    function placementsIntersect(a, b) {
+      const aCells = new Set(a.cells.map(cell => `${cell.r}:${cell.c}`));
+      return b.cells.some(cell => aCells.has(`${cell.r}:${cell.c}`));
+    }
+
+    function assignPlacementColors(placements) {
+      for (let i = 0; i < placements.length; i++) {
+        const usedByIntersections = new Set();
+        for (let j = 0; j < i; j++) {
+          if (placementsIntersect(placements[i], placements[j])) {
+            usedByIntersections.add(placements[j].color);
+          }
+        }
+        placements[i].color = PASTEL_COLORS.find(color => !usedByIntersections.has(color)) || PASTEL_COLORS[i % PASTEL_COLORS.length];
+        placements[i].pathKey = pathKey(placements[i].cells);
+        placements[i].reversePathKey = reversedPathKey(placements[i].cells);
+      }
+    }
+
+    function hexToRgba(hex, alpha = 0.72) {
+      const clean = hex.replace('#', '');
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function darkerHex(hex) {
+      const clean = hex.replace('#', '');
+      const parts = [clean.slice(0, 2), clean.slice(2, 4), clean.slice(4, 6)].map(part => Math.max(0, parseInt(part, 16) - 38));
+      return `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})`;
+    }
+
+    function backgroundForColors(colors) {
+      const rgba = colors.map(color => hexToRgba(color, 0.74));
+      if (rgba.length === 1) return rgba[0];
+      const step = 100 / rgba.length;
+      const stops = rgba.map((color, index) => `${color} ${index * step}% ${(index + 1) * step}%`);
+      return `conic-gradient(from 45deg, ${stops.join(', ')})`;
+    }
+
+    function cellId(r, c) {
+      return `cell-${r}-${c}`;
+    }
+
+    function getCellElement(r, c) {
+      return document.getElementById(cellId(r, c));
+    }
+
+    function renderLevelPills() {
+      elements.levelPills.innerHTML = '';
+      LEVELS.forEach((level, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `pill${index === state.levelIndex ? ' active' : ''}`;
+        button.disabled = index > state.unlockedLevel;
+        button.textContent = `${index + 1}. ${level.title}`;
+        button.addEventListener('click', () => {
+          if (index <= state.unlockedLevel && index !== state.levelIndex) loadLevel(index);
+        });
+        elements.levelPills.appendChild(button);
+      });
+    }
+
+    function renderGrid() {
+      const size = state.grid.length;
+      elements.puzzleGrid.innerHTML = '';
+      elements.puzzleGrid.style.setProperty('--grid-size', size);
+      elements.puzzleGrid.setAttribute('aria-label', `Сетка ${size} на ${size}`);
+
+      const fragment = document.createDocumentFragment();
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'cell';
+          cell.id = cellId(r, c);
+          cell.dataset.row = String(r);
+          cell.dataset.col = String(c);
+          cell.textContent = state.grid[r][c];
+          cell.setAttribute('aria-label', `Буква ${state.grid[r][c]}, строка ${r + 1}, столбец ${c + 1}`);
+          fragment.appendChild(cell);
+        }
+      }
+      elements.puzzleGrid.appendChild(fragment);
+    }
+
+    function renderFoundList() {
+      elements.foundList.innerHTML = '';
+      if (!state.foundOrder.length) {
+        const empty = document.createElement('li');
+        empty.className = 'empty-note';
+        empty.textContent = 'Здесь появятся слова, которые ты найдешь.';
+        elements.foundList.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const placement of state.foundOrder) {
+        const item = document.createElement('li');
+        item.className = 'found-item';
+
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.background = hexToRgba(placement.color, 0.86);
+
+        const text = document.createElement('div');
+        text.className = 'word-line';
+        text.innerHTML = `<strong>${placement.word}</strong> <span>— ${placement.translation}</span>`;
+
+        item.append(swatch, text);
+        fragment.appendChild(item);
+      }
+      elements.foundList.appendChild(fragment);
+    }
+
+    function updateProgress() {
+      const level = LEVELS[state.levelIndex];
+      const total = level.words.length;
+      const found = state.foundWords.size;
+      const percent = Math.round((found / total) * 100);
+      elements.progressText.textContent = `Найдено: ${found}/${total}`;
+      elements.progressPercent.textContent = `${percent}%`;
+      elements.progressBar.style.width = `${percent}%`;
+      elements.legendCount.textContent = String(found);
+    }
+
+    function clearSelectionClasses() {
+      for (const el of state.selectionEls) el.classList.remove('selecting');
+      state.selectionEls = [];
+    }
+
+    function setSelection(path) {
+      clearSelectionClasses();
+      state.selection = path;
+      for (const cell of path) {
+        const el = getCellElement(cell.r, cell.c);
+        if (el) {
+          el.classList.add('selecting');
+          state.selectionEls.push(el);
+        }
+      }
+    }
+
+    function makeStraightPath(start, end) {
+      if (!start || !end) return [];
+      const sameRow = start.r === end.r;
+      const sameCol = start.c === end.c;
+      if (!sameRow && !sameCol) return [];
+
+      const dr = Math.sign(end.r - start.r);
+      const dc = Math.sign(end.c - start.c);
+      const steps = Math.max(Math.abs(end.r - start.r), Math.abs(end.c - start.c));
+      const path = [];
+      for (let i = 0; i <= steps; i++) {
+        path.push({ r: start.r + dr * i, c: start.c + dc * i });
+      }
+      return path;
+    }
+
+    function eventCell(event) {
+      const direct = event.target.closest?.('.cell');
+      if (direct) return direct;
+      const el = document.elementFromPoint(event.clientX, event.clientY);
+      return el?.closest?.('.cell') || null;
+    }
+
+    function coordsFromCell(cellEl) {
+      return {
+        r: Number(cellEl.dataset.row),
+        c: Number(cellEl.dataset.col)
+      };
+    }
+
+    function flashPath(path) {
+      for (const cell of path) {
+        const el = getCellElement(cell.r, cell.c);
+        if (!el) continue;
+        el.classList.remove('flash-bad');
+        void el.offsetWidth;
+        el.classList.add('flash-bad');
+      }
+    }
+
+    function paintFoundWord(placement) {
+      for (const cell of placement.cells) {
+        const key = `${cell.r}:${cell.c}`;
+        const colors = state.cellColors.get(key) || [];
+        if (!colors.includes(placement.color)) colors.push(placement.color);
+        state.cellColors.set(key, colors);
+
+        const el = getCellElement(cell.r, cell.c);
+        if (el) {
+          el.classList.add('found');
+          el.style.background = backgroundForColors(colors);
+          el.style.setProperty('--found-outline', darkerHex(placement.color));
+        }
+      }
+    }
+
+    function findPlacementByPath(path) {
+      const key = pathKey(path);
+      return state.placements.find(placement => {
+        if (state.foundWords.has(placement.word)) return false;
+        return placement.pathKey === key || placement.reversePathKey === key;
+      });
+    }
+
+    function finishSelection() {
+      const path = state.selection.slice();
+      clearSelectionClasses();
+      state.selection = [];
+      state.startCell = null;
+      state.activePointerId = null;
+      if (path.length < 2) return;
+
+      const placement = findPlacementByPath(path);
+      if (!placement) {
+        flashPath(path);
+        return;
+      }
+
+      state.foundWords.add(placement.word);
+      state.foundOrder.push(placement);
+      paintFoundWord(placement);
+      renderFoundList();
+      updateProgress();
+
+      const level = LEVELS[state.levelIndex];
+      if (state.foundWords.size === level.words.length) {
+        window.setTimeout(handleLevelComplete, 360);
+      }
+    }
+
+    function handlePointerDown(event) {
+      const cellEl = eventCell(event);
+      if (!cellEl) return;
+      event.preventDefault();
+      elements.puzzleGrid.setPointerCapture?.(event.pointerId);
+      state.activePointerId = event.pointerId;
+      state.startCell = coordsFromCell(cellEl);
+      setSelection([state.startCell]);
+    }
+
+    function handlePointerMove(event) {
+      if (state.activePointerId !== event.pointerId || !state.startCell) return;
+      event.preventDefault();
+      const cellEl = eventCell(event);
+      if (!cellEl) return;
+      const current = coordsFromCell(cellEl);
+      const path = makeStraightPath(state.startCell, current);
+      setSelection(path);
+    }
+
+    function handlePointerEnd(event) {
+      if (state.activePointerId !== event.pointerId) return;
+      event.preventDefault();
+      elements.puzzleGrid.releasePointerCapture?.(event.pointerId);
+      finishSelection();
+    }
+
+    function showModal({ icon = '✓', title, text, buttonText, action }) {
+      state.pendingModalAction = action;
+      elements.modalIcon.textContent = icon;
+      elements.modalTitle.textContent = title;
+      elements.modalText.textContent = text;
+      elements.modalButton.textContent = buttonText;
+      elements.modalOverlay.classList.add('open');
+      elements.modalButton.focus();
+    }
+
+    function closeModal() {
+      elements.modalOverlay.classList.remove('open');
+      const action = state.pendingModalAction;
+      state.pendingModalAction = null;
+      if (typeof action === 'function') action();
+    }
+
+    function handleLevelComplete() {
+      const current = LEVELS[state.levelIndex];
+      const nextIndex = state.levelIndex + 1;
+
+      if (nextIndex < LEVELS.length) {
+        const next = LEVELS[nextIndex];
+        state.unlockedLevel = Math.max(state.unlockedLevel, nextIndex);
+        renderLevelPills();
+        showModal({
+          icon: '✨',
+          title: 'Баркалла!',
+          text: `Уровень "${current.title}" пройден. Открыт уровень "${next.title}".`,
+          buttonText: 'Далее',
+          action: () => loadLevel(nextIndex)
+        });
+      } else {
+        showModal({
+          icon: '🏆',
+          title: 'Молодец!',
+          text: 'Ты нашел всех: птиц, зверей и насекомых!',
+          buttonText: 'Играть заново',
+          action: () => {
+            state.unlockedLevel = 0;
+            loadLevel(0);
+          }
+        });
+      }
+    }
+
+    function resetRuntimeState() {
+      state.foundWords = new Set();
+      state.foundOrder = [];
+      state.cellColors = new Map();
+      state.activePointerId = null;
+      state.startCell = null;
+      state.selection = [];
+      state.selectionEls = [];
+    }
+
+    function loadLevel(index) {
+      const level = LEVELS[index];
+      resetRuntimeState();
+      state.levelIndex = index;
+      elements.body.dataset.theme = level.theme;
+      elements.levelTitle.textContent = `${level.title} — ${level.subtitle}`;
+      elements.foundList.innerHTML = '<li class="empty-note">Собираю красочную сетку…</li>';
+      updateProgress();
+      renderLevelPills();
+
+      requestAnimationFrame(() => {
+        try {
+          const puzzle = generatePuzzle(level);
+          state.grid = puzzle.grid;
+          state.placements = puzzle.placements;
+          renderGrid();
+          renderFoundList();
+          updateProgress();
+        } catch (error) {
+          elements.foundList.innerHTML = `<li class="empty-note">${error.message}</li>`;
+          console.error(error);
+        }
+      });
+    }
+
+    elements.puzzleGrid.addEventListener('pointerdown', handlePointerDown);
+    elements.puzzleGrid.addEventListener('pointermove', handlePointerMove);
+    elements.puzzleGrid.addEventListener('pointerup', handlePointerEnd);
+    elements.puzzleGrid.addEventListener('pointercancel', handlePointerEnd);
+    elements.puzzleGrid.addEventListener('lostpointercapture', () => {
+      if (state.activePointerId !== null) finishSelection();
+    });
+
+    elements.rebuildButton.addEventListener('click', () => loadLevel(state.levelIndex));
+    elements.modalButton.addEventListener('click', closeModal);
+    elements.modalOverlay.addEventListener('click', event => {
+      if (event.target === elements.modalOverlay) closeModal();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && elements.modalOverlay.classList.contains('open')) closeModal();
+    });
+
+    loadLevel(0);
+  </script>
+</body>
+</html>
